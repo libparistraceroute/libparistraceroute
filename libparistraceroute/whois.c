@@ -42,11 +42,17 @@ bool whois_callback_print(void * pdata, const char * line) {
     return true;
 }
 
+#define WHOIS_SERVER_SIZE 50
+
 static bool whois_callback_find_server(void * pdata, const char * line) {
     char * whois_server = (char *) pdata;
     char * whois_fqdn = strstr(line, "whois.");
 
-    if (whois_fqdn) strcpy(whois_server, whois_fqdn);
+    if (whois_fqdn) {
+        // whois_server points to a WHOIS_SERVER_SIZE buffer (see whois()).
+        strncpy(whois_server, whois_fqdn, WHOIS_SERVER_SIZE - 1);
+        whois_server[WHOIS_SERVER_SIZE - 1] = '\0';
+    }
 
     // FIXME: shouldn't we stop iff the line starts with "refer:" or "whois:" ?
     return !whois_fqdn;
@@ -156,13 +162,18 @@ bool whois_query(
 
     // Handle the response.
     size_t offset = 0;
-    while ((read_size = recv(sockfd, buffer + offset, BUFFER_SIZE, 0))) {
+    for (;;) {
+        // A line longer than the buffer cannot be kept: drop what we have.
+        if (offset >= BUFFER_SIZE - 1) offset = 0;
+        read_size = recv(sockfd, buffer + offset, BUFFER_SIZE - 1 - offset, 0);
+        if (read_size <= 0) break;
         // Find (line_begin, line_end) the pair of pointer delimiting the next full line.
         char * line_begin = buffer,
              * line_end   = buffer,
-             * buffer_end = buffer + read_size;
+             * buffer_end = buffer + offset + read_size;
+        offset = 0;
         while (line_end < buffer_end) {
-            for (line_end = line_begin; *line_end != '\n' && line_end < buffer_end; line_end++);
+            for (line_end = line_begin; line_end < buffer_end && *line_end != '\n'; line_end++);
 
             if (line_end < buffer_end) {
                 // We've found a '\n' so this is a full line.
@@ -218,7 +229,7 @@ bool whois(
     bool (*callback)(void *, const char *),
     void            * pdata
 ) {
-    char      whois_server[50];
+    char      whois_server[WHOIS_SERVER_SIZE];
     address_t server_address;
 
     if (!whois_find_server(queried_address, (char *) whois_server)) {
