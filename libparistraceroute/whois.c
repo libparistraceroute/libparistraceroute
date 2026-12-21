@@ -42,11 +42,17 @@ bool whois_callback_print(void * pdata, const char * line) {
     return true;
 }
 
+#define WHOIS_SERVER_SIZE 50
+
 static bool whois_callback_find_server(void * pdata, const char * line) {
     char * whois_server = (char *) pdata;
     char * whois_fqdn = strstr(line, "whois.");
 
-    if (whois_fqdn) strcpy(whois_server, whois_fqdn);
+    if (whois_fqdn) {
+        // whois_server points to a WHOIS_SERVER_SIZE buffer (see whois()).
+        strncpy(whois_server, whois_fqdn, WHOIS_SERVER_SIZE - 1);
+        whois_server[WHOIS_SERVER_SIZE - 1] = '\0';
+    }
 
     // FIXME: shouldn't we stop iff the line starts with "refer:" or "whois:" ?
     return !whois_fqdn;
@@ -223,7 +229,7 @@ bool whois(
     bool (*callback)(void *, const char *),
     void            * pdata
 ) {
-    char      whois_server[50];
+    char      whois_server[WHOIS_SERVER_SIZE];
     address_t server_address;
 
     if (!whois_find_server(queried_address, (char *) whois_server)) {
