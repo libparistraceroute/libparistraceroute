@@ -46,7 +46,7 @@ bool whois_callback_print(void * pdata, const char * line) {
 
 static bool whois_callback_find_server(void * pdata, const char * line) {
     char * whois_server = (char *) pdata;
-    char * whois_fqdn = strstr(line, "whois.");
+    const char * whois_fqdn = strstr(line, "whois.");
 
     if (whois_fqdn) {
         // whois_server points to a WHOIS_SERVER_SIZE buffer (see whois()).
