@@ -156,13 +156,18 @@ bool whois_query(
 
     // Handle the response.
     size_t offset = 0;
-    while ((read_size = recv(sockfd, buffer + offset, BUFFER_SIZE, 0))) {
+    for (;;) {
+        // A line longer than the buffer cannot be kept: drop what we have.
+        if (offset >= BUFFER_SIZE - 1) offset = 0;
+        read_size = recv(sockfd, buffer + offset, BUFFER_SIZE - 1 - offset, 0);
+        if (read_size <= 0) break;
         // Find (line_begin, line_end) the pair of pointer delimiting the next full line.
         char * line_begin = buffer,
              * line_end   = buffer,
-             * buffer_end = buffer + read_size;
+             * buffer_end = buffer + offset + read_size;
+        offset = 0;
         while (line_end < buffer_end) {
-            for (line_end = line_begin; *line_end != '\n' && line_end < buffer_end; line_end++);
+            for (line_end = line_begin; line_end < buffer_end && *line_end != '\n'; line_end++);
 
             if (line_end < buffer_end) {
                 // We've found a '\n' so this is a full line.
